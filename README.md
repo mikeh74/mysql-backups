@@ -1,46 +1,114 @@
-# Mysql Backups setup
+# MySQL Backups Setup
 
-## Backup User
+Automated backup solution for MySQL databases with daily scheduling and automatic retention management.
 
-Recommended to create a dedicated user for backups
+## Prerequisites
+
+- MySQL/MariaDB server
+- Bash shell environment
+- Sufficient disk space in `/backups/mysql`
+
+## Setup Instructions
+
+### 1. Create Dedicated Backup User
+
+It's recommended to create a dedicated MySQL user with minimal required permissions for backups.
 
 ```sql
 CREATE USER 'backup'@'localhost' IDENTIFIED BY 'strong-password';
 GRANT SELECT, SHOW VIEW, LOCK TABLES, EVENT, TRIGGER
-ON *.* TO 'backup'@'localhost';
+  ON *.* TO 'backup'@'localhost';
 FLUSH PRIVILEGES;
 ```
 
-Create a config file:
+### 2. Configure MySQL Credentials
 
-```
-# ~/.my.cnf
+Create a MySQL configuration file to store credentials securely:
+
+```bash
+# Create the file
+cat > ~/.my.cnf << 'EOF'
 [client]
 user=backup
 password=strong-password
 host=localhost
-```
+EOF
 
-Update permissions:
-
-```bash
+# Set restrictive permissions (important for security)
 chmod 600 ~/.my.cnf
 ```
 
-## Move main backup script
+### 3. Install Backup Script
 
+Move the backup script to a system location and set appropriate permissions:
+
+```bash
+sudo mv ./mysql-backup.sh /usr/local/sbin/mysql-backup.sh
+sudo chmod 750 /usr/local/sbin/mysql-backup.sh
 ```
-mv ./mysql-backup.sh /usr/local/sbin/mysql-backup.sh
-chmod 750 /usr/local/sbin/mysql-backup.sh
+
+### 4. Schedule Daily Backups
+
+Configure a cron job to run backups automatically:
+
+```bash
+# Edit your crontab
+crontab -e
 ```
 
-## Add cron job
-
-Edit crontab with `crontab -e`
-
-Add this line to the cron tab for the user:
+Add the following line to schedule backups at 2:30 AM daily:
 
 ```
 30 2 * * * /usr/local/sbin/mysql-backup.sh >> /var/log/mysql-backup.log 2>&1
+```
+
+## Configuration
+
+Edit `/usr/local/sbin/mysql-backup.sh` to customize:
+
+- **`BACKUP_ROOT`**: Location for backup storage (default: `/backups/mysql`)
+- **`RETENTION_DAYS`**: Number of days to keep backups (default: 14)
+- **`DATABASES`**: Array of database names to back up
+
+## Backup Structure
 
 ```
+/backups/mysql/
+├── 2026-01-18.tar
+├── 2026-01-17.tar
+└── 2026-01-16.tar
+```
+
+Each tar file contains gzipped SQL dumps for all configured databases.
+
+## Troubleshooting
+
+### Check Backup Logs
+
+```bash
+tail -f /var/log/mysql-backup.log
+```
+
+### Test Backup Script Manually
+
+```bash
+sudo /usr/local/sbin/mysql-backup.sh
+```
+
+### Verify Backup Contents
+
+```bash
+# List contents of a backup
+tar -tvf /backups/mysql/2026-01-18.tar
+
+# Extract a specific database
+tar -xf /backups/mysql/2026-01-18.tar
+gunzip 2026-01-18/database_name.sql.gz
+```
+
+## Security Considerations
+
+- The `~/.my.cnf` file contains sensitive credentials - ensure it has `600` permissions
+- The backup user has read-only access to databases
+- Backup files should be stored on secure, encrypted storage
+- Consider implementing off-site backup copies for disaster recovery
