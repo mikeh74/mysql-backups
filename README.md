@@ -59,16 +59,39 @@ crontab -e
 Add the following line to schedule backups at 2:30 AM daily:
 
 ```
-30 2 * * * /usr/local/sbin/mysql-backup.sh >> /var/log/mysql-backup.log 2>&1
+30 2 * * * MYSQL_BACKUP_DATABASES=appdb,wordpress,analytics /usr/local/sbin/mysql-backup.sh >> /var/log/mysql-backup.log 2>&1
+```
+
+If you want to use a different client config file at runtime:
+
+```
+30 2 * * * MYSQL_BACKUP_DATABASES=appdb,wordpress,analytics MYSQL_BACKUP_CNF_FILE=/etc/mysql/backup-client.cnf /usr/local/sbin/mysql-backup.sh >> /var/log/mysql-backup.log 2>&1
 ```
 
 ## Configuration
 
-Edit `/usr/local/sbin/mysql-backup.sh` to customize:
+The script is configured via environment variables:
 
-- **`BACKUP_ROOT`**: Location for backup storage (default: `/backups/mysql`)
-- **`RETENTION_DAYS`**: Number of days to keep backups (default: 14)
-- **`DATABASES`**: Array of database names to back up
+| Variable | Required | Description |
+|---|---|---|
+| `MYSQL_BACKUP_DATABASES` | Yes | Comma-separated list of databases to back up |
+| `MYSQL_BACKUP_CNF_FILE` | No | Path to a custom MySQL client config file (`--defaults-extra-file`) |
+| `BACKUP_ROOT` | No | Location for backup storage (default: `/backups/mysql`) |
+| `RETENTION_DAYS` | No | Number of days to keep backups (default: `14`) |
+
+Example:
+
+```bash
+MYSQL_BACKUP_DATABASES=appdb,wordpress,analytics \
+MYSQL_BACKUP_CNF_FILE=/etc/mysql/backup-client.cnf \
+/usr/local/sbin/mysql-backup.sh
+```
+
+To persist these variables, add them to your crontab environment or a systemd service file:
+
+```
+30 2 * * * MYSQL_BACKUP_DATABASES=appdb,wordpress,analytics MYSQL_BACKUP_CNF_FILE=/etc/mysql/backup-client.cnf /usr/local/sbin/mysql-backup.sh >> /var/log/mysql-backup.log 2>&1
+```
 
 ## Backup Structure
 

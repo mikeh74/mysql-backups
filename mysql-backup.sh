@@ -10,19 +10,27 @@ set -euo pipefail
 # ==============================================================================
 
 # Backup directory structure
-BACKUP_ROOT="/backups/mysql"
+BACKUP_ROOT="${BACKUP_ROOT:-/backups/mysql}"
 DATE="$(date +%F)"
 DAILY_DIR="$BACKUP_ROOT/$DATE"
 
 # Number of days to retain backups
-RETENTION_DAYS=14
+RETENTION_DAYS="${RETENTION_DAYS:-14}"
 
-# List of databases to back up
-DATABASES=(
-  appdb
-  wordpress
-  analytics
-)
+# Optional custom MySQL client config file
+MYSQL_BACKUP_CNF_FILE="${MYSQL_BACKUP_CNF_FILE:-}"
+MYSQLDUMP_DEFAULTS_OPTS=()
+if [[ -n "$MYSQL_BACKUP_CNF_FILE" ]]; then
+  if [[ ! -f "$MYSQL_BACKUP_CNF_FILE" ]]; then
+    echo "Error: MYSQL_BACKUP_CNF_FILE does not exist: $MYSQL_BACKUP_CNF_FILE" >&2
+    exit 1
+  fi
+  MYSQLDUMP_DEFAULTS_OPTS=("--defaults-extra-file=$MYSQL_BACKUP_CNF_FILE")
+fi
+
+# List of databases to back up (comma-separated via MYSQL_BACKUP_DATABASES env var)
+: "${MYSQL_BACKUP_DATABASES:?Error: MYSQL_BACKUP_DATABASES is not set}"
+IFS=',' read -r -a DATABASES <<< "$MYSQL_BACKUP_DATABASES"
 
 # ==============================================================================
 # BACKUP PROCESS
@@ -37,6 +45,7 @@ echo "Starting MySQL backup for $DATE"
 for DB in "${DATABASES[@]}"; do
   echo "Backing up database: $DB..."
   mysqldump \
+    "${MYSQLDUMP_DEFAULTS_OPTS[@]}" \
     --single-transaction \
     --quick \
     --routines \
